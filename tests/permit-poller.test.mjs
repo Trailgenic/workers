@@ -178,20 +178,20 @@ test("alert email leads with the permit, date and spots, and always has a way ou
   assert.equal(email.subject, "Permit open: King Range Wilderness (Lost Coast), Sep 10, 2026 (3 spots)");
   assert.match(email.text, /Book fast on Recreation\.gov.*https:\/\/www\.recreation\.gov\/permits\/445864/);
   assert.match(email.text, /Check tides/);
-  assert.match(email.text, /Stop these alerts: https:\/\/mysummitcharms\.com\/api\/permit-alerts\/trackers\/unsubscribe\?u=/);
+  assert.match(email.text, /Stop these alerts: https:\/\/mysummitcharms\.com\/api\/permit-alerts\?p=trackers\/unsubscribe&u=/);
   assert.match(email.html, /Stop these alerts/);
   assert.doesNotMatch(email.text + email.html, /TrailGenic|STOP to opt out/);
 });
 
 test("confirmation email carries the confirm link and names the permit and dates", () => {
   const confirm = confirmUrl({ PUBLIC_API_BASE: "https://example.test/api/" }, "c-token");
-  assert.equal(confirm, "https://example.test/api/trackers/confirm?token=c-token");
+  assert.equal(confirm, "https://example.test/api?p=trackers/confirm&token=c-token");
   const email = confirmationEmail({
     product: getPermitProduct("rec_gov_234652_daily"), dates: ["2026-07-20", "2026-07-21"], partySize: 2, confirm
   });
   assert.equal(email.subject, "Confirm your Half Dome Daily Permit permit alerts");
   assert.match(email.text, /Jul 20, 2026, Jul 21, 2026/);
-  assert.match(email.html, /href="https:\/\/example\.test\/api\/trackers\/confirm\?token=c-token"/);
+  assert.match(email.html, /href="https:\/\/example\.test\/api\?p=trackers\/confirm&amp;token=c-token"/);
 });
 
 test("email links show a button on GET and never change anything without a POST", async () => {
@@ -204,6 +204,11 @@ test("email links show a button on GET and never change anything without a POST"
   assert.equal(unsubscribe.headers.get("X-Robots-Tag"), "noindex");
   const missing = await handleHttp(new Request("https://alerts.trailgenic.com/trackers/confirm"), env);
   assert.equal(missing.status, 400);
+  const viaQuery = await handleHttp(new Request("https://alerts.trailgenic.com/?p=trackers/confirm&token=abc"), env);
+  assert.equal(viaQuery.status, 200);
+  assert.match(await viaQuery.text(), /Confirm my alerts/);
+  const root = await handleHttp(new Request("https://alerts.trailgenic.com/"), env);
+  assert.equal(root.status, 301);
 });
 
 test("HTTP catalog is no-store and rejects unapproved browser origins", async () => {

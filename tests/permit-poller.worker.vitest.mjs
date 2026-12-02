@@ -177,7 +177,7 @@ describe("permit cancellation service with D1", () => {
     expect(request.body.text).toContain("Your party: 1.");
     expect(request.body.text).not.toContain("TrailGenic");
     expect(request.body.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
-    expect(request.body.headers["List-Unsubscribe"]).toMatch(/^<https:\/\/mysummitcharms\.com\/api\/permit-alerts\/trackers\/unsubscribe\?u=/);
+    expect(request.body.headers["List-Unsubscribe"]).toMatch(/^<https:\/\/mysummitcharms\.com\/api\/permit-alerts\?p=trackers\/unsubscribe&u=/);
 
     const duplicate = await deliverNotification(deliveryEnv, notificationId, {
       fetchImpl: async () => { throw new Error("must not send twice"); }

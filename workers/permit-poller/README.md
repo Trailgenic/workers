@@ -92,6 +92,9 @@ Merging to `main` deploys. The deploy stops with "Missing required deployment se
 
 - `GET /permits` — supported inventory products
 - `POST /trackers` — create an exact date/party-size tracker and email the confirmation link
+Email links use the form `/?p=trackers/confirm&token=…` and `/?p=trackers/unsubscribe&u=…`, the same
+`?p=<path>` form the site's proxy (`/api/permit-alerts?p=…`) uses, so no site rewrite rule is needed.
+
 - `GET /trackers/confirm?token=…` — page with a "Confirm my alerts" button
 - `POST /trackers/confirm?token=…` — activate the tracker (the button posts here)
 - `GET /trackers/unsubscribe?u=…` — page with a "Stop my alerts" button
@@ -157,8 +160,8 @@ The page at mysummitcharms.com/permit-alerts/ calls `POST /api/permit-alerts/tra
 - Replace the phone field with an email field, and the texted-code step with a "Check your email" message.
 - `consent: true` must come from a box that says the hiker agrees to permit alert emails.
 - The response's `next` is `"check_email"`. There is no verify-code call any more (`/trackers/verify` is gone).
-- The site's proxy must forward `GET` and `POST` for `/api/permit-alerts/trackers/confirm` and
-  `/api/permit-alerts/trackers/unsubscribe`, query string included, and pass the HTML response through.
+- The site's proxy must forward `GET` and `POST` for `?p=trackers/confirm` (with `token`) and
+  `?p=trackers/unsubscribe` (with `u`), and pass the HTML response through.
 - Terms, privacy and help pages should say email, not texts, and drop "Reply STOP".
 
 ### Before spring launch

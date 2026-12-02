@@ -103,6 +103,9 @@ const formToken = async (request, url, name) => {
 
 const handleHttp = async (request, env) => {
   const url = new URL(request.url);
+  // Email links arrive as /?p=trackers/confirm&token=... (the same form the site's proxy uses).
+  const routed = url.pathname === "/" ? (url.searchParams.get("p") || "").replace(/^\/+|\/+$/g, "") : "";
+  if (routed === "trackers/confirm" || routed === "trackers/unsubscribe") url.pathname = `/${routed}`;
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin && !allowedOrigins(env).has(origin)) {
     return json(request, env, { error: "Origin not allowed." }, 403);

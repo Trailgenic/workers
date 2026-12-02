@@ -87,11 +87,13 @@ export const maskEmail = (email) => {
   return `${local.slice(0, 1)}***@${domain}`;
 };
 
+// Email links use the ?p=<path> form, which both the site's proxy (/api/permit-alerts?p=...) and
+// this Worker's own root URL understand, so no rewrite rule is needed on the site.
 const publicApiBase = (env) => (env?.PUBLIC_API_BASE || DEFAULT_PUBLIC_API_BASE).replace(/\/+$/, "");
 export const confirmUrl = (env, confirmToken) =>
-  `${publicApiBase(env)}/trackers/confirm?token=${encodeURIComponent(confirmToken)}`;
+  `${publicApiBase(env)}?p=trackers/confirm&token=${encodeURIComponent(confirmToken)}`;
 export const unsubscribeUrl = (env, unsubscribeToken) =>
-  `${publicApiBase(env)}/trackers/unsubscribe?u=${encodeURIComponent(unsubscribeToken)}`;
+  `${publicApiBase(env)}?p=trackers/unsubscribe&u=${encodeURIComponent(unsubscribeToken)}`;
 
 const escapeHtml = (value) => String(value)
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
