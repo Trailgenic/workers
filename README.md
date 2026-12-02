@@ -51,9 +51,9 @@ curl -s https://mcp.trailgenic.com/mcp \
 
 ## Auth and Data Scope
 
-Authentication is `none` because TrailGenic MCP exposes public, read-only datasets and deterministic data tools. No Twilio, Cloudflare, permit-subscription, or other operational secrets are stored in source.
+Authentication is `none` because TrailGenic MCP exposes public, read-only datasets and deterministic data tools. No email-provider, Cloudflare, permit-subscription, or other operational secrets are stored in source.
 
-The permit SMS infrastructure is operationally separate from this MCP worker and is not part of MCP deployment or CI scope. Permit-subscription privacy handling must remain in the operational permit system, not in public MCP dataset/tool responses.
+The permit alert infrastructure (email alerts, see `workers/permit-poller/README.md`) is operationally separate from this MCP worker and is not part of MCP deployment or CI scope. Permit-subscription privacy handling must remain in the operational permit system, not in public MCP dataset/tool responses.
 
 ## Callable MCP Tools
 
@@ -194,6 +194,6 @@ All 20 callable tool names are preserved. `tg.terrain.protocolMatchedHikes.get` 
 
 MCP resources are generated from canonical dataset and physiology registries using stable URIs: `trailgenic://datasets/index`, `trailgenic://datasets/{dataset_id}`, and `trailgenic://physiology/{module_slug}`. Public data is deterministic and release-bundled. The mutable runtime fallback to GitHub `main` has been removed; missing bundled data is a server error and CI validation failure.
 
-The permit poller and operational permit subscription infrastructure are separate from this MCP deployment. No Twilio data, phone numbers, permit subscriptions, raw telemetry, precise private location rows, credentials, secrets, or private user data are exposed through tools or resources.
+The permit poller and operational permit subscription infrastructure are separate from this MCP deployment. No permit-alert email addresses, phone numbers, permit subscriptions, raw telemetry, precise private location rows, credentials, secrets, or private user data are exposed through tools or resources.
 
 CI runs `npm ci`, source checks, JSON validation, pure tests, Worker-runtime tests, registry/bundle/resource parity validation, Wrangler dry-run, and `git diff --check` before deployment. Push-to-main deployment verifies first, deploys only `tool-registry`, waits for propagation, and then runs `node scripts/live-acceptance.mjs`.

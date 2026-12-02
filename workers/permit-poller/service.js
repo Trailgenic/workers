@@ -1,7 +1,12 @@
 import { fetchAvailability, SourceResponseError } from "./adapters.js";
 import { getPermitProduct } from "./catalog.js";
 
-const PHONE_RE = /^\+[1-9]\d{7,14}$/;
+// Plain, conservative address check. Resend and the confirmation email are the real test:
+// a tracker never turns active until the hiker clicks the link we email them.
+const EMAIL_RE = /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[A-Za-z]{2,}$/;
+const MAX_EMAIL_LENGTH = 254;
+const RESEND_API_URL = "https://api.resend.com/emails";
+const DEFAULT_PUBLIC_API_BASE = "https://mysummitcharms.com/api/permit-alerts";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const encoder = new TextEncoder();
 
@@ -23,9 +28,17 @@ const addUtcDays = (date, days) => {
   return copy;
 };
 
+export const normalizeEmail = (value) => {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  if (email.length < 6 || email.length > MAX_EMAIL_LENGTH || !EMAIL_RE.test(email)) return null;
+  return email;
+};
+
 export const validateTrackerInput = (body, now = new Date()) => {
   if (!body || typeof body !== "object") return { ok: false, error: "Request body must be JSON." };
-  if (!PHONE_RE.test(body.phone || "")) return { ok: false, error: "phone must use E.164 format." };
+  const email = normalizeEmail(body.email);
+  if (!email) return { ok: false, error: "email must be a valid email address." };
   const product = getPermitProduct(body.permit_id);
   if (!product) return { ok: false, error: "Unknown or unsupported permit_id." };
   if (!Number.isInteger(body.party_size) || body.party_size < 1 || body.party_size > product.max_party_size) {
@@ -34,7 +47,7 @@ export const validateTrackerInput = (body, now = new Date()) => {
   if (!Array.isArray(body.dates) || body.dates.length < 1 || body.dates.length > 31) {
     return { ok: false, error: "dates must contain between 1 and 31 dates." };
   }
-  if (body.consent !== true) return { ok: false, error: "Explicit SMS consent is required." };
+  if (body.consent !== true) return { ok: false, error: "Explicit email consent is required." };
 
   const today = dateOnly(now);
   const lastAllowed = dateOnly(addUtcDays(now, 366));
@@ -46,7 +59,7 @@ export const validateTrackerInput = (body, now = new Date()) => {
   return {
     ok: true,
     value: {
-      phone: body.phone,
+      email,
       permit_id: product.id,
       party_size: body.party_size,
       dates,
@@ -67,21 +80,106 @@ export const hashToken = async (token) => {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-export const maskPhone = (phone) => {
-  if (!PHONE_RE.test(phone || "")) return "redacted";
-  return `${phone.slice(0, 2)}******${phone.slice(-4)}`;
+export const maskEmail = (email) => {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return "redacted";
+  const [local, domain] = normalized.split("@");
+  return `${local.slice(0, 1)}***@${domain}`;
 };
+
+const publicApiBase = (env) => (env?.PUBLIC_API_BASE || DEFAULT_PUBLIC_API_BASE).replace(/\/+$/, "");
+export const confirmUrl = (env, confirmToken) =>
+  `${publicApiBase(env)}/trackers/confirm?token=${encodeURIComponent(confirmToken)}`;
+export const unsubscribeUrl = (env, unsubscribeToken) =>
+  `${publicApiBase(env)}/trackers/unsubscribe?u=${encodeURIComponent(unsubscribeToken)}`;
+
+const escapeHtml = (value) => String(value)
+  .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
+const displayDate = (date) => new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC"
+}).format(new Date(`${date}T00:00:00.000Z`));
+
+const emailHtml = (paragraphs, footer) => `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#1f2a24;line-height:1.5;max-width:560px;margin:0 auto;padding:16px">${
+  paragraphs.map((p) => `<p>${p}</p>`).join("")
+}<hr style="border:none;border-top:1px solid #d8ded9;margin:24px 0"><p style="font-size:12px;color:#5c6b62">${footer}</p></body></html>`;
+
+// Alert email. Subject leads with the facts so it can be acted on from a lock screen.
+export const alertEmail = ({ product, date, partySize, remaining, unsubscribe }) => {
+  const spots = `${remaining} spot${remaining === 1 ? "" : "s"}`;
+  const when = displayDate(date);
+  const subject = `Permit open: ${product.name}, ${when} (${spots})`;
+  const safety = product.safety_notice ? `Safety: ${product.safety_notice}` : null;
+  const text = [
+    `${spots} just opened for ${product.name} on ${when}. Your party: ${partySize}.`,
+    `Book fast on Recreation.gov, these go in minutes: ${product.booking_url}`,
+    safety,
+    "",
+    "You get this because you asked Summit Charms for permit alerts on this date.",
+    `Stop these alerts: ${unsubscribe}`
+  ].filter((line) => line !== null).join("\n");
+  const html = emailHtml([
+    `<strong>${escapeHtml(spots)}</strong> just opened for <strong>${escapeHtml(product.name)}</strong> on <strong>${escapeHtml(when)}</strong>. Your party: ${escapeHtml(partySize)}.`,
+    `<a href="${escapeHtml(product.booking_url)}">Book on Recreation.gov</a>. These go in minutes.`,
+    ...(safety ? [escapeHtml(safety)] : [])
+  ], `You get this because you asked Summit Charms for permit alerts on this date. <a href="${escapeHtml(unsubscribe)}">Stop these alerts</a>.`);
+  return { subject, text, html };
+};
+
+export const confirmationEmail = ({ product, dates, partySize, confirm }) => {
+  const list = dates.map(displayDate).join(", ");
+  const subject = `Confirm your ${product.name} permit alerts`;
+  const text = [
+    `Tap to turn on alerts for ${product.name} (party of ${partySize}) on: ${list}.`,
+    `Confirm: ${confirm}`,
+    "",
+    "If you didn't ask for this, ignore this email and nothing will be sent."
+  ].join("\n");
+  const html = emailHtml([
+    `Tap below to turn on alerts for <strong>${escapeHtml(product.name)}</strong> (party of ${escapeHtml(partySize)}) on ${escapeHtml(list)}.`,
+    `<a href="${escapeHtml(confirm)}" style="display:inline-block;background:#04321B;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none">Confirm my alerts</a>`
+  ], "If you didn't ask for this, ignore this email and nothing will be sent.");
+  return { subject, text, html };
+};
+
+// One Resend call. Idempotency-Key makes a retried queue message safe: Resend sends once per key.
+export const sendResendEmail = async (env, { to, subject, text, html, headers = {}, idempotencyKey }, fetchImpl = fetch) => {
+  const { RESEND_API_KEY: apiKey, ALERT_FROM_EMAIL: from } = env;
+  if (!apiKey || !from) throw new Error("Resend email is not configured");
+  const requestHeaders = {
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json"
+  };
+  if (idempotencyKey) requestHeaders["Idempotency-Key"] = idempotencyKey;
+  const payload = { from, to: [to], subject, text, html };
+  if (env.ALERT_REPLY_TO) payload.reply_to = env.ALERT_REPLY_TO;
+  if (Object.keys(headers).length) payload.headers = headers;
+  const response = await fetchImpl(RESEND_API_URL, {
+    method: "POST",
+    headers: requestHeaders,
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(`Resend returned ${response.status}: ${data.message || "send failed"}`);
+    // 422 is a bad recipient or payload: retrying will not help. 429 (rate or daily quota)
+    // and 5xx are retried by the queue, then land in the dead-letter queue.
+    error.code = response.status === 422 ? "invalid_recipient" : `resend_${response.status}`;
+    error.retryable = response.status !== 422;
+    throw error;
+  }
+  return data.id || null;
+};
+
+const oneClickHeaders = (url) => ({
+  "List-Unsubscribe": `<${url}>`,
+  "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+});
 
 export const crossesPartyThreshold = (previousRemaining, currentRemaining, partySize) =>
   Number.isInteger(previousRemaining) && previousRemaining < partySize && currentRemaining >= partySize;
-
-const notificationText = ({ product, date, partySize, remaining }) => {
-  const displayDate = new Intl.DateTimeFormat("en-US", {
-    month: "short", day: "numeric", year: "numeric", timeZone: "UTC"
-  }).format(new Date(`${date}T00:00:00.000Z`));
-  const safetyNotice = product.safety_notice ? ` Safety: ${product.safety_notice}` : "";
-  return `Summit Charms permit alert: ${remaining} spot${remaining === 1 ? "" : "s"} open for ${product.name} on ${displayDate} (your party: ${partySize}). Book fast on Recreation.gov: ${product.booking_url}${safetyNotice} Reply STOP to opt out.`;
-};
 
 const insertNotification = async (env, { eventId, trackerId, now = new Date() }) => {
   const notificationId = crypto.randomUUID();
@@ -121,13 +219,20 @@ export const createTracker = async (env, input, now = new Date(), { status = "pe
   const trackerId = crypto.randomUUID();
   const manageToken = randomToken();
   const tokenHash = await hashToken(manageToken);
+  const unsubscribeToken = randomToken();
+  // Separate from the manage token on purpose: the sign-up response hands the manage token to
+  // the browser, so only this emailed token can prove the hiker owns the address.
+  const confirmToken = randomToken();
+  const confirmTokenHash = await hashToken(confirmToken);
   const timestamp = isoNow(now);
+  // phone_e164 stays NOT NULL from the original text-message schema; email trackers store ''.
+  // See README "Why phone_e164 is kept".
   const statements = [
     env.DB.prepare(
       `INSERT INTO trackers
-        (id, manage_token_hash, phone_e164, permit_id, party_size, status, consent_at, charm_offer_consent_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(trackerId, tokenHash, input.phone, input.permit_id, input.party_size, status, timestamp,
+        (id, manage_token_hash, confirm_token_hash, phone_e164, email, unsubscribe_token, permit_id, party_size, status, consent_at, charm_offer_consent_at, created_at, updated_at)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(trackerId, tokenHash, confirmTokenHash, input.email, unsubscribeToken, input.permit_id, input.party_size, status, timestamp,
       input.charm_offer_consent ? timestamp : null, timestamp, timestamp),
     ...input.dates.map((date) => env.DB.prepare(
       "INSERT INTO tracker_dates (tracker_id, date) VALUES (?, ?)"
@@ -140,7 +245,8 @@ export const createTracker = async (env, input, now = new Date(), { status = "pe
   return {
     id: trackerId,
     manage_token: manageToken,
-    phone_masked: maskPhone(input.phone),
+    confirm_token: confirmToken,
+    email_masked: maskEmail(input.email),
     permit_id: input.permit_id,
     party_size: input.party_size,
     dates: input.dates,
@@ -149,42 +255,26 @@ export const createTracker = async (env, input, now = new Date(), { status = "pe
   };
 };
 
-const twilioVerifyRequest = async (env, path, form, fetchImpl = fetch) => {
-  const { TWILIO_ACCOUNT_SID: accountSid, TWILIO_AUTH_TOKEN: authToken, TWILIO_VERIFY_SERVICE_SID: serviceSid } = env;
-  if (!accountSid || !authToken || !serviceSid) throw new Error("Twilio Verify is not configured");
-  const response = await fetchImpl(`https://verify.twilio.com/v2/Services/${serviceSid}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}`,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: new URLSearchParams(form),
-    signal: AbortSignal.timeout(15_000)
+// Never return confirm_token to the browser: the worker strips it before responding.
+export const sendConfirmation = async (env, input, confirmToken, fetchImpl = fetch) => {
+  const product = getPermitProduct(input.permit_id);
+  if (!product) throw new TypeError(`Unsupported permit: ${input.permit_id}`);
+  const message = confirmationEmail({
+    product, dates: input.dates, partySize: input.party_size, confirm: confirmUrl(env, confirmToken)
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`Twilio Verify returned ${response.status}: ${data.message || "request failed"}`);
-  return data;
+  return sendResendEmail(env, { to: input.email, ...message }, fetchImpl);
 };
 
-export const startPhoneVerification = async (env, phone, fetchImpl = fetch) => {
-  if (!PHONE_RE.test(phone || "")) throw new TypeError("Invalid phone number");
-  const result = await twilioVerifyRequest(env, "Verifications", { To: phone, Channel: "sms" }, fetchImpl);
-  return { status: result.status || "pending" };
-};
-
-export const verifyTrackerPhone = async (env, token, code, { now = new Date(), fetchImpl = fetch } = {}) => {
-  if (!/^\d{4,10}$/.test(code || "")) return { approved: false, reason: "invalid_code" };
+// Double opt-in: the link in the confirmation email is the only way a tracker turns active.
+export const confirmTracker = async (env, token, { now = new Date() } = {}) => {
+  if (typeof token !== "string" || token.length < 20) return { confirmed: false, reason: "invalid_token" };
   const tokenHash = await hashToken(token);
   const tracker = await env.DB.prepare(
-    `SELECT id, phone_e164, permit_id, party_size, status FROM trackers WHERE manage_token_hash = ?`
+    "SELECT id, permit_id, party_size, status FROM trackers WHERE confirm_token_hash = ?"
   ).bind(tokenHash).first();
-  if (!tracker || tracker.status === "cancelled") return { approved: false, reason: "not_found" };
-  if (tracker.status === "active") return { approved: true, status: "active" };
-  const result = await twilioVerifyRequest(env, "VerificationCheck", {
-    To: tracker.phone_e164,
-    Code: code
-  }, fetchImpl);
-  if (result.status !== "approved") return { approved: false, reason: result.status || "not_approved" };
+  if (!tracker || tracker.status === "cancelled") return { confirmed: false, reason: "not_found" };
+  if (tracker.status === "active") return { confirmed: true, status: "active" };
+  if (tracker.status !== "pending") return { confirmed: false, reason: tracker.status };
 
   await env.DB.prepare(
     "UPDATE trackers SET status = 'active', updated_at = ? WHERE id = ? AND status = 'pending'"
@@ -193,13 +283,13 @@ export const verifyTrackerPhone = async (env, token, code, { now = new Date(), f
     "SELECT date FROM tracker_dates WHERE tracker_id = ? ORDER BY date"
   ).bind(tracker.id).all()).map((row) => row.date);
   await enqueueCurrentMatches(env, tracker.id, tracker.permit_id, tracker.party_size, dates, now);
-  return { approved: true, status: "active" };
+  return { confirmed: true, status: "active" };
 };
 
 export const getTrackerByToken = async (env, token) => {
   const tokenHash = await hashToken(token);
   const tracker = await env.DB.prepare(
-    `SELECT id, phone_e164, permit_id, party_size, status, created_at, updated_at
+    `SELECT id, email, permit_id, party_size, status, created_at, updated_at
      FROM trackers WHERE manage_token_hash = ?`
   ).bind(tokenHash).first();
   if (!tracker) return null;
@@ -208,7 +298,7 @@ export const getTrackerByToken = async (env, token) => {
   ).bind(tracker.id).all()).map((row) => row.date);
   return {
     id: tracker.id,
-    phone_masked: maskPhone(tracker.phone_e164),
+    email_masked: maskEmail(tracker.email),
     permit_id: tracker.permit_id,
     party_size: tracker.party_size,
     dates,
@@ -224,6 +314,20 @@ export const cancelTrackerByToken = async (env, token, now = new Date()) => {
     "UPDATE trackers SET status = 'cancelled', updated_at = ? WHERE manage_token_hash = ? AND status != 'cancelled'"
   ).bind(isoNow(now), tokenHash).run();
   return changedRows(result) > 0;
+};
+
+// The one-click unsubscribe link in every email. It stops every tracker for that address,
+// because a hiker who says "stop" means all of our email, not one date.
+export const unsubscribeByToken = async (env, unsubscribeToken, now = new Date()) => {
+  if (typeof unsubscribeToken !== "string" || unsubscribeToken.length < 20) return false;
+  const tracker = await env.DB.prepare(
+    "SELECT email FROM trackers WHERE unsubscribe_token = ?"
+  ).bind(unsubscribeToken).first();
+  if (!tracker?.email) return false;
+  await env.DB.prepare(
+    "UPDATE trackers SET status = 'cancelled', updated_at = ? WHERE email = ? AND status != 'cancelled'"
+  ).bind(isoNow(now), tracker.email).run();
+  return true;
 };
 
 export const activePermitIds = async (env, now = new Date()) => {
@@ -381,29 +485,6 @@ export const pollPermit = async (env, permitId, {
   }
 };
 
-const sendTwilioSms = async (env, to, body, fetchImpl = fetch) => {
-  const { TWILIO_ACCOUNT_SID: accountSid, TWILIO_AUTH_TOKEN: authToken, TWILIO_FROM_NUMBER: from } = env;
-  if (!accountSid || !authToken || !from) throw new Error("Twilio is not configured");
-  const response = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}`,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: new URLSearchParams({ To: to, From: from, Body: body }),
-    signal: AbortSignal.timeout(15_000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const providerCode = Number.parseInt(data.code, 10);
-    const error = new Error(`Twilio returned ${response.status}: ${data.message || "send failed"}`);
-    error.code = providerCode === 21610 ? "recipient_opted_out" : `twilio_${Number.isInteger(providerCode) ? providerCode : response.status}`;
-    error.retryable = providerCode !== 21610;
-    throw error;
-  }
-  return data.sid || null;
-};
-
 export const deliverNotification = async (env, notificationId, { now = new Date(), fetchImpl = fetch } = {}) => {
   const claimed = await env.DB.prepare(
     `UPDATE notifications SET status = 'sending', attempts = attempts + 1, updated_at = ?
@@ -412,14 +493,15 @@ export const deliverNotification = async (env, notificationId, { now = new Date(
   if (changedRows(claimed) === 0) return { status: "skipped" };
 
   const row = await env.DB.prepare(
-    `SELECT n.id, t.phone_e164, t.party_size, t.status AS tracker_status,
+    `SELECT n.id, t.email, t.unsubscribe_token, t.party_size, t.status AS tracker_status,
       e.permit_id, e.date, e.current_remaining
      FROM notifications n
      JOIN trackers t ON t.id = n.tracker_id
      JOIN availability_events e ON e.id = n.event_id
      WHERE n.id = ?`
   ).bind(notificationId).first();
-  if (!row || row.tracker_status !== "active") {
+  // Old text-message trackers have no email; they were paused by migration 0003 and get nothing.
+  if (!row || row.tracker_status !== "active" || !row.email) {
     await env.DB.prepare(
       "UPDATE notifications SET status = 'cancelled', updated_at = ? WHERE id = ?"
     ).bind(isoNow(now), notificationId).run();
@@ -427,29 +509,28 @@ export const deliverNotification = async (env, notificationId, { now = new Date(
   }
   const product = getPermitProduct(row.permit_id);
   if (!product) throw new Error(`Notification references unsupported permit: ${row.permit_id}`);
-  const body = notificationText({
-    product, date: row.date, partySize: row.party_size, remaining: row.current_remaining
+  const unsubscribe = unsubscribeUrl(env, row.unsubscribe_token);
+  const message = alertEmail({
+    product, date: row.date, partySize: row.party_size, remaining: row.current_remaining, unsubscribe
   });
   try {
-    const providerId = await sendTwilioSms(env, row.phone_e164, body, fetchImpl);
+    const providerId = await sendResendEmail(env, {
+      to: row.email,
+      ...message,
+      headers: oneClickHeaders(unsubscribe),
+      idempotencyKey: `permit-alert-${notificationId}`
+    }, fetchImpl);
     await env.DB.prepare(
       `UPDATE notifications SET status = 'sent', provider_message_id = ?, sent_at = ?,
         updated_at = ?, last_error = NULL WHERE id = ?`
     ).bind(providerId, isoNow(now), isoNow(now), notificationId).run();
     return { status: "sent", provider_message_id: providerId };
   } catch (error) {
-    if (error.code === "recipient_opted_out") {
-      await env.DB.batch([
-        env.DB.prepare(
-          `UPDATE notifications SET status = 'cancelled', last_error = ?, updated_at = ?
-           WHERE id = ?`
-        ).bind(error.message.slice(0, 500), isoNow(now), notificationId),
-        env.DB.prepare(
-          `UPDATE trackers SET status = 'paused', updated_at = ?
-           WHERE phone_e164 = ? AND status = 'active'`
-        ).bind(isoNow(now), row.phone_e164)
-      ]);
-      return { status: "cancelled", reason: "recipient_opted_out" };
+    if (error.retryable === false) {
+      await env.DB.prepare(
+        "UPDATE notifications SET status = 'cancelled', last_error = ?, updated_at = ? WHERE id = ?"
+      ).bind(error.message.slice(0, 500), isoNow(now), notificationId).run();
+      return { status: "cancelled", reason: error.code };
     }
     await env.DB.prepare(
       `UPDATE notifications SET status = 'retry', last_error = ?, updated_at = ? WHERE id = ?`
@@ -478,7 +559,7 @@ export const healthSnapshot = async (env, now = new Date()) => {
     status: pollerStatus === "degraded" ? "degraded" : "healthy",
     poller_status: pollerStatus,
     database_status: "operational",
-    sms_status: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER && env.TWILIO_VERIFY_SERVICE_SID ? "configured" : "not_configured",
+    email_status: env.RESEND_API_KEY && env.ALERT_FROM_EMAIL ? "configured" : "not_configured",
     active_trackers: activeCount,
     last_success_at: lastSuccessAt,
     last_failure: lastFailure || null,
@@ -486,12 +567,27 @@ export const healthSnapshot = async (env, now = new Date()) => {
   };
 };
 
-// One optional follow-up text, sent only to hikers who ticked the separate charm-offer box,
+// One optional follow-up email, sent only to hikers who ticked the separate charm-offer box,
 // a few days after their last requested permit date. Off unless CHARM_FOLLOWUP_ENABLED is "true".
-export const CHARM_FOLLOWUP_URL = "https://mysummitcharms.com/?utm_source=sms&utm_medium=permit_alert&utm_campaign=permit_followup";
+// It is a marketing email: before switching it on, set CHARM_FOLLOWUP_POSTAL_ADDRESS (US CAN-SPAM).
+export const CHARM_FOLLOWUP_URL = "https://mysummitcharms.com/?utm_source=email&utm_medium=permit_alert&utm_campaign=permit_followup";
 
-export const charmFollowupText = (product) =>
-  `Summit Charms: hope your ${product.place || product.name} trip was a great one! Got a summit photo? We turn it into a pack charm cut to your outline: ${CHARM_FOLLOWUP_URL} Reply STOP to opt out.`;
+export const charmFollowupEmail = (product, { unsubscribe, postalAddress = "" } = {}) => {
+  const place = product.place || product.name;
+  const subject = `How was ${place}?`;
+  const footerText = `${postalAddress ? `${postalAddress}. ` : ""}Stop these emails: ${unsubscribe}`;
+  const text = [
+    `Summit Charms: hope your ${place} trip was a great one!`,
+    `Got a summit photo? We turn it into a pack charm cut to your outline: ${CHARM_FOLLOWUP_URL}`,
+    "",
+    footerText
+  ].join("\n");
+  const html = emailHtml([
+    `Hope your ${escapeHtml(place)} trip was a great one!`,
+    `Got a summit photo? We turn it into a pack charm cut to your outline. <a href="${escapeHtml(CHARM_FOLLOWUP_URL)}">See Summit Charms</a>.`
+  ], `${postalAddress ? `${escapeHtml(postalAddress)}. ` : ""}<a href="${escapeHtml(unsubscribe)}">Stop these emails</a>.`);
+  return { subject, text, html };
+};
 
 export const isFollowupWindow = (now = new Date()) => now.getUTCHours() === 17 && now.getUTCMinutes() < 5;
 
@@ -501,35 +597,39 @@ export const sendCharmFollowups = async (env, { now = new Date(), fetchImpl = fe
   const earliest = dateOnly(addUtcDays(now, -14));
   const latest = dateOnly(addUtcDays(now, -2));
   const due = resultRows(await env.DB.prepare(
-    `SELECT t.id, t.phone_e164, t.permit_id, MAX(d.date) AS last_date
+    `SELECT t.id, t.email, t.unsubscribe_token, t.permit_id, MAX(d.date) AS last_date
      FROM trackers t JOIN tracker_dates d ON d.tracker_id = t.id
      WHERE t.charm_offer_consent_at IS NOT NULL AND t.charm_offer_sent_at IS NULL
-       AND t.status IN ('active', 'paused')
+       AND t.status IN ('active', 'paused') AND t.email IS NOT NULL
      GROUP BY t.id
      HAVING last_date BETWEEN ? AND ? AND last_date < ?
      LIMIT ?`
   ).bind(earliest, latest, today, limit).all());
-  const sentPhones = new Set();
+  const sentEmails = new Set();
   let sent = 0;
   for (const row of due) {
     const product = getPermitProduct(row.permit_id);
-    // One follow-up per phone number, even when someone tracked several permits.
-    const skip = !product || sentPhones.has(row.phone_e164);
+    // One follow-up per address, even when someone tracked several permits.
+    const skip = !product || sentEmails.has(row.email);
     if (!skip) {
+      const unsubscribe = unsubscribeUrl(env, row.unsubscribe_token);
       try {
-        await sendTwilioSms(env, row.phone_e164, charmFollowupText(product), fetchImpl);
+        await sendResendEmail(env, {
+          to: row.email,
+          ...charmFollowupEmail(product, { unsubscribe, postalAddress: env.CHARM_FOLLOWUP_POSTAL_ADDRESS || "" }),
+          headers: oneClickHeaders(unsubscribe),
+          idempotencyKey: `charm-followup-${row.id}`
+        }, fetchImpl);
         sent += 1;
-        sentPhones.add(row.phone_e164);
+        sentEmails.add(row.email);
       } catch (error) {
-        if (error.code !== "recipient_opted_out") {
-          console.error("Charm follow-up failed", { tracker_id: row.id, code: error.code || null });
-          continue;
-        }
+        console.error("Charm follow-up failed", { tracker_id: row.id, code: error.code || null });
+        if (error.retryable !== false) continue;
       }
     }
     await env.DB.prepare(
-      "UPDATE trackers SET charm_offer_sent_at = ?, updated_at = ? WHERE phone_e164 = ? AND charm_offer_consent_at IS NOT NULL AND charm_offer_sent_at IS NULL"
-    ).bind(isoNow(now), isoNow(now), row.phone_e164).run();
+      "UPDATE trackers SET charm_offer_sent_at = ?, updated_at = ? WHERE email = ? AND charm_offer_consent_at IS NOT NULL AND charm_offer_sent_at IS NULL"
+    ).bind(isoNow(now), isoNow(now), row.email).run();
   }
   return sent;
 };

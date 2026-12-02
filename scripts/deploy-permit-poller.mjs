@@ -14,11 +14,9 @@ const queueNames = [
   "trailgenic-permit-polls",
   "trailgenic-permit-notifications",
 ];
+// Email alerts go through Resend. Twilio is no longer used (see workers/permit-poller/README.md).
 const secretNames = [
-  "TWILIO_ACCOUNT_SID",
-  "TWILIO_AUTH_TOKEN",
-  "TWILIO_FROM_NUMBER",
-  "TWILIO_VERIFY_SERVICE_SID",
+  "RESEND_API_KEY",
   "TURNSTILE_SECRET_KEY",
 ];
 const productionHealthUrl = "https://alerts.trailgenic.com/health";
@@ -50,7 +48,7 @@ const verifyProductionHealth = async () => {
         signal: AbortSignal.timeout(10_000),
       });
       const body = await response.json();
-      if (response.ok && body.status === "healthy" && body.sms_status === "configured") {
+      if (response.ok && body.status === "healthy" && body.email_status === "configured") {
         console.log(`Production health check passed on attempt ${attempt}`);
         return;
       }
