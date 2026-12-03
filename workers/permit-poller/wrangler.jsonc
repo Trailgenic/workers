@@ -48,7 +48,7 @@
         "max_batch_timeout": 5,
         "max_retries": 5,
         "dead_letter_queue": "trailgenic-permit-notifications-dlq",
-        "max_concurrency": 5
+        "max_concurrency": 2
       }
     ]
   },
@@ -57,6 +57,9 @@
     "REQUIRE_TURNSTILE": "true",
     "SIGNUPS_OPEN": "false",
     "CHARM_FOLLOWUP_ENABLED": "false",
+    "ALERT_FROM_EMAIL": "Summit Charms Permit Alerts <alerts@mysummitcharms.com>",
+    "ALERT_REPLY_TO": "support@mysummitcharms.com",
+    "PUBLIC_API_BASE": "https://mysummitcharms.com/api/permit-alerts",
     "SOURCE_DELAY_MS": "10000"
   }
 }

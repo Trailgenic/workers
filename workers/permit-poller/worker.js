@@ -2,6 +2,7 @@ import { publicPermitCatalog } from "./catalog.js";
 import {
   activePermitIds,
   cancelTrackerByToken,
+  confirmTracker,
   createTracker,
   deliverNotification,
   getTrackerByToken,
@@ -10,9 +11,9 @@ import {
   isFollowupWindow,
   pollPermit,
   sendCharmFollowups,
+  sendConfirmation,
   sourceDelayMs,
-  startPhoneVerification,
-  verifyTrackerPhone,
+  unsubscribeByToken,
   validateTrackerInput
 } from "./service.js";
 import { publicRedirect } from "./public-site.js";
@@ -77,10 +78,36 @@ const verifyTurnstile = async (request, env, token) => {
   return result.success === true;
 };
 
+const HTML_TYPE = "text/html; charset=utf-8";
+
+// Small pages for the links in our emails. A GET only shows a button; the change happens on
+// POST, so email scanners that open links can't confirm or unsubscribe anyone by accident.
+const page = (title, body, status = 200) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} | Summit Charms</title></head><body style="font-family:Arial,Helvetica,sans-serif;color:#1f2a24;max-width:520px;margin:48px auto;padding:0 16px;line-height:1.5"><h1 style="color:#04321B;font-size:24px">${title}</h1>${body}</body></html>`, {
+  status,
+  headers: { "Content-Type": HTML_TYPE, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }
+});
+
+const button = (label) => `<form method="post"><button type="submit" style="background:#04321B;color:#fff;border:0;border-radius:6px;padding:12px 20px;font-size:16px;cursor:pointer">${label}</button></form>`;
+
+const formToken = async (request, url, name) => {
+  const fromQuery = url.searchParams.get(name);
+  if (fromQuery) return fromQuery;
+  const type = request.headers.get("Content-Type") || "";
+  if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
+    const form = await request.formData().catch(() => null);
+    const value = form?.get(name);
+    return typeof value === "string" ? value : null;
+  }
+  return null;
+};
+
 const handleHttp = async (request, env) => {
   const url = new URL(request.url);
+  // Email links arrive as /?p=trackers/confirm&token=... (the same form the site's proxy uses).
+  const routed = url.pathname === "/" ? (url.searchParams.get("p") || "").replace(/^\/+|\/+$/g, "") : "";
+  if (routed === "trackers/confirm" || routed === "trackers/unsubscribe") url.pathname = `/${routed}`;
   const origin = request.headers.get("Origin");
-  if (origin && !allowedOrigins(env).has(origin)) {
+  if (origin && origin !== url.origin && !allowedOrigins(env).has(origin)) {
     return json(request, env, { error: "Origin not allowed." }, 403);
   }
 
@@ -127,15 +154,18 @@ const handleHttp = async (request, env) => {
     const validation = validateTrackerInput(body);
     if (!validation.ok) return json(request, env, { error: validation.error }, 400);
     const tracker = await createTracker(env, validation.value);
+    const { confirm_token: confirmToken, ...publicTracker } = tracker;
     try {
-      await startPhoneVerification(env, validation.value.phone);
+      await sendConfirmation(env, validation.value, confirmToken);
     } catch (error) {
       await cancelTrackerByToken(env, tracker.manage_token);
       throw error;
     }
     return json(request, env, {
       ok: true,
-      tracker,
+      next: "check_email",
+      message: "Check your email and tap the link to turn on your alerts.",
+      tracker: publicTracker,
       management: {
         method: "Authorization: Bearer <manage_token>",
         endpoint: `${url.origin}/trackers/manage`
@@ -143,14 +173,27 @@ const handleHttp = async (request, env) => {
     }, 201);
   }
 
-  if (request.method === "POST" && url.pathname === "/trackers/verify") {
-    const token = bearerToken(request);
-    if (!token) return json(request, env, { error: "A tracker management token is required." }, 401);
-    const body = await readJson(request);
-    const verification = await verifyTrackerPhone(env, token, body?.code);
-    return verification.approved
-      ? json(request, env, { ok: true, status: "active" })
-      : json(request, env, { error: "Verification code was not approved.", reason: verification.reason }, 400);
+  if (url.pathname === "/trackers/confirm" && (request.method === "GET" || request.method === "POST")) {
+    const token = await formToken(request, url, "token");
+    if (!token) return page("Link not valid", "<p>This confirmation link is missing its code. Open the newest email from us and tap the button again.</p>", 400);
+    if (request.method === "GET") {
+      return page("Turn on your permit alerts", `<p>One tap and we'll email you the moment a spot opens on the dates you picked.</p>${button("Confirm my alerts")}`);
+    }
+    const result = await confirmTracker(env, token);
+    return result.confirmed
+      ? page("You're all set", "<p>Your permit alerts are on. When a spot opens, we'll email you right away. Book fast, they go in minutes.</p>")
+      : page("Link not valid", "<p>This link has expired or was already used to stop alerts. Sign up again on the permit alerts page.</p>", 400);
+  }
+
+  if (url.pathname === "/trackers/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
+    const token = await formToken(request, url, "u");
+    if (!token) return page("Link not valid", "<p>This link is missing its code.</p>", 400);
+    if (request.method === "GET") {
+      return page("Stop permit alerts?", `<p>We'll stop every permit alert sent to this email address.</p>${button("Stop my alerts")}`);
+    }
+    // Mail apps' one-click unsubscribe (RFC 8058) POSTs here too, with the code in the URL.
+    await unsubscribeByToken(env, token);
+    return page("Alerts stopped", "<p>You won't get any more permit alerts from us. You can sign up again any time.</p>");
   }
 
   if (url.pathname === "/trackers/manage" && (request.method === "GET" || request.method === "DELETE")) {

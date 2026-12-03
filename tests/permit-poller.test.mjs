@@ -9,9 +9,14 @@ import {
 } from "../workers/permit-poller/adapters.js";
 import { getPermitProduct, publicPermitCatalog } from "../workers/permit-poller/catalog.js";
 import {
+  alertEmail,
+  confirmationEmail,
+  confirmUrl,
   crossesPartyThreshold,
   hashToken,
-  maskPhone,
+  maskEmail,
+  normalizeEmail,
+  unsubscribeUrl,
   validateTrackerInput
 } from "../workers/permit-poller/service.js";
 import { handleHttp } from "../workers/permit-poller/worker.js";
@@ -95,7 +100,7 @@ test("party thresholds trigger only when inventory becomes sufficient", () => {
 test("tracker validation normalizes dates and enforces consent and product limits", () => {
   const now = new Date("2026-07-19T12:00:00.000Z");
   const valid = validateTrackerInput({
-    phone: "+19515550123",
+    email: " Hiker@Example.com ",
     permit_id: "rec_gov_445860_day_use",
     party_size: 2,
     dates: ["2026-07-21", "2026-07-20", "2026-07-21"],
@@ -103,6 +108,9 @@ test("tracker validation normalizes dates and enforces consent and product limit
   }, now);
   assert.equal(valid.ok, true);
   assert.deepEqual(valid.value.dates, ["2026-07-20", "2026-07-21"]);
+  assert.equal(valid.value.email, "hiker@example.com");
+  assert.equal(validateTrackerInput({ ...valid.value, consent: true, email: "not-an-email" }, now).ok, false);
+  assert.equal(validateTrackerInput({ ...valid.value, consent: true, email: undefined, phone: "+19515550123" }, now).ok, false);
 
   assert.equal(validateTrackerInput({ ...valid.value, consent: false }, now).ok, false);
   assert.equal(validateTrackerInput({ ...valid.value, consent: true, party_size: 16 }, now).ok, false);
@@ -146,10 +154,61 @@ test("adapter URLs use the correct Recreation.gov API family", () => {
   );
 });
 
-test("management tokens hash deterministically and phone responses stay masked", async () => {
+test("management tokens hash deterministically and email responses stay masked", async () => {
   assert.equal(await hashToken("token-a"), await hashToken("token-a"));
   assert.notEqual(await hashToken("token-a"), await hashToken("token-b"));
-  assert.equal(maskPhone("+19515550123"), "+1******0123");
+  assert.equal(maskEmail("hiker@example.com"), "h***@example.com");
+  assert.equal(maskEmail(""), "redacted");
+});
+
+test("email addresses are trimmed, lower-cased and checked", () => {
+  assert.equal(normalizeEmail("  Mike@Example.COM "), "mike@example.com");
+  assert.equal(normalizeEmail("a@b"), null);
+  assert.equal(normalizeEmail("two@@example.com"), null);
+  assert.equal(normalizeEmail("name <x@example.com>"), null);
+  assert.equal(normalizeEmail(42), null);
+});
+
+test("alert email leads with the permit, date and spots, and always has a way out", () => {
+  const unsubscribe = unsubscribeUrl({}, "u-token-1234567890abcdef");
+  const email = alertEmail({
+    product: getPermitProduct("rec_gov_445864_overnight"),
+    date: "2026-09-10", partySize: 2, remaining: 3, unsubscribe
+  });
+  assert.equal(email.subject, "Permit open: King Range Wilderness (Lost Coast), Sep 10, 2026 (3 spots)");
+  assert.match(email.text, /Book fast on Recreation\.gov.*https:\/\/www\.recreation\.gov\/permits\/445864/);
+  assert.match(email.text, /Check tides/);
+  assert.match(email.text, /Stop these alerts: https:\/\/mysummitcharms\.com\/api\/permit-alerts\?p=trackers\/unsubscribe&u=/);
+  assert.match(email.html, /Stop these alerts/);
+  assert.doesNotMatch(email.text + email.html, /TrailGenic|STOP to opt out/);
+});
+
+test("confirmation email carries the confirm link and names the permit and dates", () => {
+  const confirm = confirmUrl({ PUBLIC_API_BASE: "https://example.test/api/" }, "c-token");
+  assert.equal(confirm, "https://example.test/api?p=trackers/confirm&token=c-token");
+  const email = confirmationEmail({
+    product: getPermitProduct("rec_gov_234652_daily"), dates: ["2026-07-20", "2026-07-21"], partySize: 2, confirm
+  });
+  assert.equal(email.subject, "Confirm your Half Dome Daily Permit permit alerts");
+  assert.match(email.text, /Jul 20, 2026, Jul 21, 2026/);
+  assert.match(email.html, /href="https:\/\/example\.test\/api\?p=trackers\/confirm&amp;token=c-token"/);
+});
+
+test("email links show a button on GET and never change anything without a POST", async () => {
+  const env = { ALLOWED_ORIGINS: "https://mysummitcharms.com" };
+  const confirm = await handleHttp(new Request("https://alerts.trailgenic.com/trackers/confirm?token=abc"), env);
+  assert.equal(confirm.status, 200);
+  assert.match(await confirm.text(), /<form method="post">/);
+  const unsubscribe = await handleHttp(new Request("https://alerts.trailgenic.com/trackers/unsubscribe?u=abc"), env);
+  assert.equal(unsubscribe.status, 200);
+  assert.equal(unsubscribe.headers.get("X-Robots-Tag"), "noindex");
+  const missing = await handleHttp(new Request("https://alerts.trailgenic.com/trackers/confirm"), env);
+  assert.equal(missing.status, 400);
+  const viaQuery = await handleHttp(new Request("https://alerts.trailgenic.com/?p=trackers/confirm&token=abc"), env);
+  assert.equal(viaQuery.status, 200);
+  assert.match(await viaQuery.text(), /Confirm my alerts/);
+  const root = await handleHttp(new Request("https://alerts.trailgenic.com/"), env);
+  assert.equal(root.status, 301);
 });
 
 test("HTTP catalog is no-store and rejects unapproved browser origins", async () => {
@@ -186,7 +245,7 @@ test("sign-ups stay closed until the off-season switch is turned on", async () =
   const response = await handleHttp(new Request("https://alerts.trailgenic.com/trackers", {
     method: "POST",
     headers: { Origin: "https://mysummitcharms.com", "Content-Type": "application/json" },
-    body: JSON.stringify({ phone: "+19515550123" })
+    body: JSON.stringify({ email: "hiker@example.com" })
   }), { ALLOWED_ORIGINS: "https://mysummitcharms.com", SIGNUPS_OPEN: "false" });
   assert.equal(response.status, 503);
   assert.equal((await response.json()).closed, true);
@@ -233,20 +292,23 @@ test("Yosemite Half Dome overnight reads the Happy Isles to Little Yosemite Vall
   assert.deepEqual(records, [{ date: "2026-07-11", remaining: 2 }]);
 });
 
-test("texts say Summit Charms and requests identify us honestly", async () => {
+test("emails say Summit Charms and requests identify us honestly", async () => {
   const { SOURCE_UA } = await import("../workers/permit-poller/adapters.js");
   assert.match(SOURCE_UA, /^SummitCharmsPermitAlerts\//);
   assert.doesNotMatch(SOURCE_UA, /Mozilla|Chrome/);
-  const { charmFollowupText } = await import("../workers/permit-poller/service.js");
-  const text = charmFollowupText(getPermitProduct("rec_gov_445860_day_use"));
-  assert.match(text, /^Summit Charms: hope your Mt\. Whitney trip/);
-  assert.match(text, /Reply STOP to opt out\.$/);
-  assert.doesNotMatch(text, /TrailGenic/);
+  const { charmFollowupEmail } = await import("../workers/permit-poller/service.js");
+  const email = charmFollowupEmail(getPermitProduct("rec_gov_445860_day_use"), {
+    unsubscribe: "https://example.test/u", postalAddress: "PO Box 1, Anytown, CA"
+  });
+  assert.equal(email.subject, "How was Mt. Whitney?");
+  assert.match(email.text, /^Summit Charms: hope your Mt\. Whitney trip/);
+  assert.match(email.text, /PO Box 1, Anytown, CA\. Stop these emails: https:\/\/example\.test\/u$/);
+  assert.doesNotMatch(email.text, /TrailGenic/);
 });
 
 test("charm follow-up consent is optional and separate from alert consent", () => {
   const now = new Date("2026-07-19T12:00:00.000Z");
-  const base = { phone: "+19515550123", permit_id: "rec_gov_445860_day_use", party_size: 2, dates: ["2026-07-21"], consent: true };
+  const base = { email: "hiker@example.com", permit_id: "rec_gov_445860_day_use", party_size: 2, dates: ["2026-07-21"], consent: true };
   assert.equal(validateTrackerInput(base, now).value.charm_offer_consent, false);
   assert.equal(validateTrackerInput({ ...base, charm_offer_consent: true }, now).value.charm_offer_consent, true);
   assert.equal(validateTrackerInput({ ...base, consent: false, charm_offer_consent: true }, now).ok, false);
