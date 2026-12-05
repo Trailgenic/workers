@@ -202,3 +202,11 @@ The Gear Intelligence dataset (`/datasets/gear/intel`, Q2 2026, 42 scored produc
 Why: the scores were a model's synthesis of other people's public reviews, last refreshed June 12, 2026. TrailGenic gear coverage now uses only gear reviewed in the field. The matching page on www.trailgenic.com was retired the same day and forwards to Gear Systems.
 
 Do not rebuild a list scored from outside reviews. Any future gear dataset should be built from the field reviews on the site. The retired file is in this repository's history at `datasets/gear/gear-intel-dataset-q2-2026.json`.
+
+## Retired: food scores in the nutrition dataset (December 4, 2026)
+
+The nutrition dataset keeps its 241 foods and their nutrient facts, fuel class, role and protocol mapping. Three fields are removed from every record and from the schema: `tg_longevity_score`, `tg_metabolic_score` and `tg_performance_score`. Dataset and schema move to version 1.1.0.
+
+Why: the scores were model-generated 1 to 5 ratings, not measurements, and no code used them. Same reasoning as Gear Intelligence above. Do not add scores back without a measured basis.
+
+Not changed: the electrolyte product dataset still carries its own scoring fields. That is a separate decision.

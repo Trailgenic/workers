@@ -2,11 +2,11 @@
   "schema_id": "tg_nutrition_schema_v1",
   "schema_name": "TrailGenic Nutrition Dataset Schema",
   "schema_family": "TG Dataset Family 5 — Nutrition Schema",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "status": "active",
   "description": "Canonical schema for TrailGenic nutrition dataset records.",
   "dataset_id": "tg_nutrition_dataset_v1",
-  "last_updated": "2026-03-12",
+  "last_updated": "2026-12-04",
   "fields": [
     { "name": "food_id", "type": "string", "required": true, "description": "TrailGenic canonical food identifier." },
     { "name": "food_name", "type": "string", "required": true, "description": "Display name of the food item." },
@@ -35,23 +35,6 @@
       "required": true,
       "description": "Primary TrailGenic nutrition role.",
       "allowed_values": ["anchor", "support"]
-    },
-    { "name": "tg_longevity_score", "type": "integer", "required": true, "description": "TrailGenic longevity score (1-5)." },
-    { "name": "tg_metabolic_score", "type": "integer", "required": true, "description": "TrailGenic metabolic score (1-5)." },
-    { "name": "tg_performance_score", "type": "integer", "required": true, "description": "TrailGenic performance score (1-5)." }
-  ],
-  "score_definitions": {
-    "scale": {
-      "1": "poor",
-      "2": "weak",
-      "3": "moderate",
-      "4": "good",
-      "5": "excellent"
-    },
-    "scores": {
-      "tg_longevity_score": "Expected longevity-supportive impact based on nutrient profile and TrailGenic heuristics.",
-      "tg_metabolic_score": "Expected metabolic support profile for adaptation and stability.",
-      "tg_performance_score": "Expected performance support profile for training and protocol execution."
     }
-  }
+  ]
 }
