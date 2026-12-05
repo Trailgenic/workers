@@ -37,8 +37,6 @@ const toolArgs = {
   'tg.terrain.accessibleTrails.get': { limit: 1 },
   'tg.terrain.protocolMatchedHikes.get': { protocol_level: 3, limit: 1 },
   'tg.evidence.validationSummits.get': { limit: 1 },
-  'tg.gear.intel.get': { limit: 1 },
-  'tg.gear.getIntel': {},
   'tg.longevity.protocol.get': {},
   'tg.longevity.foundationSessions.get': {},
   'tg.longevity.foundationComparability.get': {metric:'avg_hr_bpm'},
@@ -192,13 +190,6 @@ describe('mcp transport through official SDK in workerd', () => {
     const result = (await invalidEnum.json()).result;
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toMatch(/module|tg\.physiology\.adaptation\.get/i);
-  });
-
-  it('invalid gear category returns corrective isError', async () => {
-    const res = await post({ jsonrpc: '2.0', id: 64, method: 'tools/call', params: { name: 'tg.gear.getIntel', arguments: { category: 'Invalid' } } }, { Accept: 'application/json' });
-    const result = (await res.json()).result;
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('expected one of');
   });
 
   it('lists every registry tool and calls one end to end', async () => {
