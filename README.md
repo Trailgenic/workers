@@ -53,7 +53,7 @@ curl -s https://mcp.trailgenic.com/mcp \
 
 Authentication is `none` because TrailGenic MCP exposes public, read-only datasets and deterministic data tools. No email-provider, Cloudflare, permit-subscription, or other operational secrets are stored in source.
 
-The permit alert infrastructure (email alerts, see `workers/permit-poller/README.md`) is operationally separate from this MCP worker and is not part of MCP deployment or CI scope. Permit-subscription privacy handling must remain in the operational permit system, not in public MCP dataset/tool responses.
+The permit alert infrastructure (email alerts) is operationally separate from this MCP worker and is not part of MCP deployment or CI scope. Permit-subscription privacy handling must remain in the operational permit system, not in public MCP dataset/tool responses.
 
 ## Callable MCP Tools
 
@@ -174,7 +174,7 @@ CI deploys only `tool-registry` via Wrangler v4:
 npx wrangler@4 deploy --config tool-registry/wrangler.jsonc
 ```
 
-The permit poller is intentionally excluded from MCP CI/deploy workflows.
+The permit poller is not in this repository. Its code and deploy moved to the private Summit Charms site repository in December 2026.
 
 ## Ownership
 

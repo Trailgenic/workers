@@ -21,11 +21,9 @@ jobs:
       - run: npm run lint
       - run: npm run validate:json
       - run: npm test
-      - run: npm run test:permit-poller
       - run: npm run test:workers
       - run: npm run validate:registry
       - run: npm run wrangler:dry-run
-      - run: npm run wrangler:dry-run:permit-poller
       - run: npm run test:sleepgenic-mcp
       - run: npm run wrangler:dry-run:sleepgenic-mcp
       - run: git diff --check
@@ -53,28 +51,6 @@ jobs:
         run: sleep 25
       - name: Run live acceptance harness
         run: node scripts/live-acceptance.mjs
-
-  deploy-permit-poller:
-    name: Provision and deploy permit poller
-    if: github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - name: Provision resources, migrate D1, and deploy
-        run: npm run deploy:permit-poller
-
 
   deploy-sleepgenic-mcp:
     name: Deploy Sleepgenic MCP Worker

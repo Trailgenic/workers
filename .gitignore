@@ -1,3 +1,2 @@
 node_modules/
 .wrangler/
-workers/permit-poller/wrangler.deploy.json
