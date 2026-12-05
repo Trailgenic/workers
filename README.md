@@ -73,8 +73,6 @@ The public MCP tool inventory is generated from one canonical registry and curre
 | `tg.terrain.accessibleTrails.get` | `region`, `accessibility_class`, `protocol_level_estimate`, `limit` |
 | `tg.terrain.protocolMatchedHikes.get` | `region`, `protocol_level`, `evidence_tier`, `recovery_cost`, `limit` |
 | `tg.evidence.validationSummits.get` | `region`, `limit` |
-| `tg.gear.intel.get` | `category`, `limit` |
-| `tg.gear.getIntel` | `category` (optional) |
 | `tg.longevity.protocol.get` | `protocol_id`, `category` |
 | `tg.longevity.foundationSessions.get` | none |
 | `tg.longevity.foundationComparability.get` | `metric` (optional; seven public metrics) |
@@ -122,7 +120,6 @@ Dataset endpoints remain public and machine-readable:
 - `https://mcp.trailgenic.com/datasets/terrain-intelligence/protocol-matched-hikes-v2`
 - `https://mcp.trailgenic.com/datasets/evidence-validation`
 - `https://mcp.trailgenic.com/datasets/evidence-validation/validation-summits`
-- `https://mcp.trailgenic.com/datasets/gear/intel`
 - `https://mcp.trailgenic.com/datasets/longevity/protocol`
 - `https://mcp.trailgenic.com/datasets/longevity/foundation`
 - `https://mcp.trailgenic.com/datasets/longevity/foundation/comparability`
@@ -190,10 +187,18 @@ The server advertises and validates MCP protocol versions `2025-11-25` and `2025
 
 Browser `Origin` is validated only for the MCP transport. Default allowed origins are `https://trailgenic.com`, `https://www.trailgenic.com`, and `https://mcp.trailgenic.com`; deployments may override with `MCP_ALLOWED_ORIGINS`. Server-to-server clients without `Origin` remain accepted. Public read-only REST dataset routes keep their public CORS behavior.
 
-All 20 callable tool names are preserved. `tg.terrain.protocolMatchedHikes.get` adds the canonical field-grounded recommendation layer while the Top-100 trail tool remains available for backward compatibility. Both gear tools remain: `tg.gear.intel.get` is the bounded query-oriented compatibility tool, while `tg.gear.getIntel` is the canonical full-dataset tool with optional exact-category filtering. Conditioning walking, rucking, and running keep optional date fields for backward compatibility, but date-range slicing returns an MCP `isError: true` result because only aggregates and selected scrubbed observations—not a complete public row set—are available.
+The server exposes 18 callable tools. `tg.terrain.protocolMatchedHikes.get` adds the canonical field-grounded recommendation layer while the Top-100 trail tool remains available for backward compatibility. Conditioning walking, rucking, and running keep optional date fields for backward compatibility, but date-range slicing returns an MCP `isError: true` result because only aggregates and selected scrubbed observations—not a complete public row set—are available.
 
 MCP resources are generated from canonical dataset and physiology registries using stable URIs: `trailgenic://datasets/index`, `trailgenic://datasets/{dataset_id}`, and `trailgenic://physiology/{module_slug}`. Public data is deterministic and release-bundled. The mutable runtime fallback to GitHub `main` has been removed; missing bundled data is a server error and CI validation failure.
 
 The permit poller and operational permit subscription infrastructure are separate from this MCP deployment. No permit-alert email addresses, phone numbers, permit subscriptions, raw telemetry, precise private location rows, credentials, secrets, or private user data are exposed through tools or resources.
 
 CI runs `npm ci`, source checks, JSON validation, pure tests, Worker-runtime tests, registry/bundle/resource parity validation, Wrangler dry-run, and `git diff --check` before deployment. Push-to-main deployment verifies first, deploys only `tool-registry`, waits for propagation, and then runs `node scripts/live-acceptance.mjs`.
+
+## Retired: Gear Intelligence (December 4, 2026)
+
+The Gear Intelligence dataset (`/datasets/gear/intel`, Q2 2026, 42 scored products in 8 categories) and its two tools, `tg.gear.intel.get` and `tg.gear.getIntel`, are removed. Tool count goes from 20 to 18.
+
+Why: the scores were a model's synthesis of other people's public reviews, last refreshed June 12, 2026. TrailGenic gear coverage now uses only gear reviewed in the field. The matching page on www.trailgenic.com was retired the same day and forwards to Gear Systems.
+
+Do not rebuild a list scored from outside reviews. Any future gear dataset should be built from the field reviews on the site. The retired file is in this repository's history at `datasets/gear/gear-intel-dataset-q2-2026.json`.

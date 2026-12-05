@@ -119,7 +119,7 @@ const rootToolIds = [...rootDiscovery.json.tools].sort();
 assert(JSON.stringify(listIds) === JSON.stringify(rootToolIds), "tools/list ids should match root discovery tools");
 assert(listIds.includes("tg.hiking.worldModel.get"), "tools/list should include tg.hiking.worldModel.get");
 assert(listIds.includes("tg.longevity.bioAge.compute"), "tools/list should include tg.longevity.bioAge.compute");
-assert(listIds.includes("tg.gear.getIntel"), "tools/list should include tg.gear.getIntel");
+assert(!listIds.some((id) => id.startsWith("tg.gear.")), "tools/list should not include the retired gear intelligence tools");
 for (const toolId of ["tg.conditioning.walking.get", "tg.conditioning.rucking.get", "tg.conditioning.running.get"]) {
   assert(listIds.includes(toolId), `tools/list should include ${toolId}`);
 }
@@ -176,17 +176,6 @@ const comparabilityMetricCall = await postMcp("tools/call", {
 assert(
   JSON.stringify(comparabilityMetricCall.json.result.structuredContent.metric_projection.values.map(r => r.value)) === JSON.stringify([118,111,146]),
   "MCP comparative HR projection must reproduce the three Webflow public observations"
-);
-
-const gearIntelDataset = await getJson("/datasets/gear/intel");
-assert(gearIntelDataset.response.ok, "/datasets/gear/intel should return JSON");
-assert(
-  gearIntelDataset.json.name === "TrailGenic Gear Intelligence Dataset — Q2 2026",
-  "/datasets/gear/intel should return the Q2 2026 dataset name"
-);
-assert(
-  gearIntelDataset.json.hasPart?.length === 42,
-  `/datasets/gear/intel should return 42 products, got ${gearIntelDataset.json.hasPart?.length ?? 0}`
 );
 
 const conditioningChecks = [
