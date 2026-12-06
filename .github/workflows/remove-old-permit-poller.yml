@@ -13,6 +13,11 @@ jobs:
       - name: Confirm the account
         run: |
           test "$CLOUDFLARE_ACCOUNT_ID" = "6d024e693905533d55aec50562726ad0" || { echo "::error::unexpected account"; exit 1; }
+      - name: Detach the Worker from its queues
+        run: |
+          for q in trailgenic-permit-polls trailgenic-permit-notifications; do
+            npx --yes wrangler@4 queues consumer remove "$q" trailgenic-permit-poller
+          done
       - name: Delete the Worker (and its alerts.trailgenic.com custom domain)
         run: npx --yes wrangler@4 delete --name trailgenic-permit-poller --force
       - name: Delete the queues
