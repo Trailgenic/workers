@@ -1,0 +1,24 @@
+name: Remove old permit poller (one-off)
+on:
+  push:
+    branches: [remove-old-permit-poller]
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CI: "true"
+    steps:
+      - name: Confirm the account
+        run: |
+          test "$CLOUDFLARE_ACCOUNT_ID" = "6d024e693905533d55aec50562726ad0" || { echo "::error::unexpected account"; exit 1; }
+      - name: Delete the Worker (and its alerts.trailgenic.com custom domain)
+        run: npx --yes wrangler@4 delete --name trailgenic-permit-poller --force
+      - name: Delete the queues
+        run: |
+          for q in trailgenic-permit-polls trailgenic-permit-notifications trailgenic-permit-polls-dlq trailgenic-permit-notifications-dlq; do
+            npx --yes wrangler@4 queues delete "$q" --force || npx --yes wrangler@4 queues delete "$q"
+          done
+      - name: Delete the D1 database
+        run: npx --yes wrangler@4 d1 delete trailgenic-permit-poller --skip-confirmation
