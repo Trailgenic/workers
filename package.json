@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "node --check tool-registry/worker.js && node --check lib/registry.js && node --check lib/queries.js && node --check lib/mcp-server.js && node --check lib/resources.js && node --check lib/webmcp-protocols.js && node --check scripts/live-acceptance.mjs && node --check scripts/verify-webmcp-protocols.mjs && node --check workers/sleepgenic-mcp/worker.js && node --check scripts/sleepgenic-live-acceptance.mjs",
+    "lint": "node --check tool-registry/worker.js && node --check lib/registry.js && node --check lib/queries.js && node --check lib/mcp-server.js && node --check lib/prompts.js && node --check lib/resources.js && node --check lib/webmcp-protocols.js && node --check scripts/live-acceptance.mjs && node --check scripts/verify-webmcp-protocols.mjs && node --check workers/sleepgenic-mcp/worker.js && node --check scripts/sleepgenic-live-acceptance.mjs",
     "test": "node --test tests/registry.test.mjs tests/canonical-reconciliation.test.mjs",
     "test:workers": "vitest run --config vitest.config.mjs",
     "validate:json": "node scripts/validate-json.mjs",

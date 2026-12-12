@@ -5,6 +5,7 @@ import { DATASET_LIST, PHYSIOLOGY_MODULES } from '../lib/datasets.js';
 import { DATA_TOOLS, datasetCatalog } from '../lib/registry.js';
 import { TOOL_HANDLERS } from '../lib/queries.js';
 import { readResource, resourceInventory } from '../lib/resources.js';
+import { PROMPTS } from '../lib/prompts.js';
 
 
 const normalizeSchema = (schema) => {
@@ -190,6 +191,24 @@ describe('mcp transport through official SDK in workerd', () => {
     const result = (await invalidEnum.json()).result;
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toMatch(/module|tg\.physiology\.adaptation\.get/i);
+  });
+
+  it('lists the ready-made workflows and fills them in', async () => {
+    const list = await post({ jsonrpc: '2.0', id: 80, method: 'prompts/list', params: {} }, { Accept: 'application/json' });
+    const prompts = (await list.json()).result.prompts;
+    expect(prompts.map((p) => p.name).sort()).toEqual(PROMPTS.map((p) => p.name).sort());
+    const ids = new Set(DATA_TOOLS.map((t) => t.id));
+    for (const prompt of PROMPTS) {
+      for (const id of prompt.tools) {
+        expect(ids.has(id)).toBe(true);
+        expect(prompt.build({})).toContain(id);
+      }
+      const args = Object.fromEntries(prompt.arguments.map((a) => [a.name, '42']));
+      const got = await post({ jsonrpc: '2.0', id: 81, method: 'prompts/get', params: { name: prompt.name, arguments: args } }, { Accept: 'application/json' });
+      expect((await got.json()).result.messages[0].content.text).toContain('42');
+    }
+    const bad = await post({ jsonrpc: '2.0', id: 82, method: 'prompts/get', params: { name: 'zone-2-training-plan', arguments: {} } }, { Accept: 'application/json' });
+    expect((await bad.json()).error).toBeTruthy();
   });
 
   it('lists every registry tool and calls one end to end', async () => {
