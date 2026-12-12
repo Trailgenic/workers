@@ -1,0 +1,27 @@
+name: Publish to MCP Registry
+on:
+  push:
+    branches: [main]
+    paths: ["registry/official/**"]
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+      MCP_PUBLISHER_VERSION: v1.8.26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until the signing key is set
+        if: env.MCP_PRIVATE_KEY == ''
+        run: echo "::warning::MCP_PRIVATE_KEY secret is not set; listing not published."
+      - name: Install mcp-publisher
+        if: env.MCP_PRIVATE_KEY != ''
+        run: curl -sSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: Log in with trailgenic.com DNS proof
+        if: env.MCP_PRIVATE_KEY != ''
+        run: ./mcp-publisher login dns --domain trailgenic.com --private-key "$MCP_PRIVATE_KEY"
+      - name: Publish listing
+        if: env.MCP_PRIVATE_KEY != ''
+        run: |
+          ./mcp-publisher publish registry/official/server.json

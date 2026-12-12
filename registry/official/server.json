@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.trailgenic/trailgenic",
+  "title": "TrailGenic",
+  "description": "Zone 2, VO2 max, HRV and fasted training, biological age calculator, rucking and hiking trail data.",
+  "version": "1.10.0",
+  "websiteUrl": "https://www.trailgenic.com",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.trailgenic.com/mcp"
+    }
+  ]
+}
