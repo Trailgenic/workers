@@ -210,3 +210,7 @@ The nutrition dataset keeps its 241 foods and their nutrient facts, fuel class, 
 Why: the scores were model-generated 1 to 5 ratings, not measurements, and no code used them. Same reasoning as Gear Intelligence above. Do not add scores back without a measured basis.
 
 Not changed: the electrolyte product dataset still carries its own scoring fields. That is a separate decision.
+
+## MCP tool descriptions (Dec 12, 2026)
+
+Agent directories such as contextdog rank MCP servers by how well the server and tool descriptions match the words in a search, with rare words weighted more. On Dec 12, 2026 TrailGenic was #1 for "rucking", "fasted training" and "longevity protocol" but outside the top 10 for "zone 2 training", "VO2 max", "HRV", "heart rate variability", "healthspan", "fasting" and "altitude training", even though its datasets cover them. Tool descriptions in `lib/registry.js` were rewritten to name those topics in plain words. Rule: name a topic only if the dataset behind the tool actually holds it, and keep the evidence boundaries (n-of-1, not a bio-age measure) intact.
