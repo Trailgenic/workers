@@ -3,7 +3,7 @@
   "name": "ai.sleepgenic/sleepgenic",
   "title": "Sleepgenic",
   "description": "Sleep tracking in context: compare wearable sleep scores and HRV with your baseline. No diagnosis.",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "websiteUrl": "https://sleepgenic.ai",
   "remotes": [
     {
