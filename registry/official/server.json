@@ -3,8 +3,17 @@
   "name": "com.trailgenic/trailgenic",
   "title": "TrailGenic",
   "description": "Zone 2, VO2 max, HRV and fasted training, biological age calculator, rucking and hiking trail data.",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "websiteUrl": "https://www.trailgenic.com",
+  "icons": [
+    {
+      "src": "https://www.trailgenic.com/cdn/wf/687d84a5f6e63c0b86866c3d/6a9ca84b4028c93df2c273ca_trailgenic-skypilot-mint.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "256x256"
+      ]
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",

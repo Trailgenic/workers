@@ -13,3 +13,5 @@ Rules for each update:
 - `description` is 100 characters at most and names only what the tools return.
 
 History: the version before this (Nov 27, 2026, published by hand) said "Hiking, rucking and fasted-training protocols, trail data and longevity research."
+
+Icon (Dec 12, 2026): each listing carries `icons` pointing at the site's own logo file (https, under 255 characters). If the site moves that file, update the URL and bump the version.
