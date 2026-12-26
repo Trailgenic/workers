@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "released": "2026-12-25",
   "registry": "https://www.trailgenic.com/science/evidence",
   "scope": "Published research selected for relevance to movement, prevention and recovery. Findings describe the populations studied. TrailGenic field observations are separate.",
@@ -9,6 +9,30 @@
     "Context": "A mechanism, measurement method or different population informs interpretation."
   },
   "records": [
+    {
+      "id": "TG-SE-000001",
+      "topic": "Walking · Blood pressure",
+      "role": "Direct",
+      "design": "Cochrane review of randomized trials",
+      "sample": "73 randomized trials with 5,763 participants overall. The systolic analysis included 5,060 people.",
+      "finding": "Compared with no walking intervention, walking reduced systolic blood pressure by an average of 4.11 mmHg (95% CI 3.01–5.22 lower).",
+      "limit": "Walking schedules and participants varied. The average cannot predict an individual response. Only 21 trials reported adverse events.",
+      "appraisal": "The review rated this result moderate certainty. In four trials judged at low overall risk of bias, the mean difference was −4.31 mmHg (95% CI −7.99 to −0.63, 235 people).",
+      "disclosures": "Tzu Chi College of Technology and the National Science Council of Taiwan supported the review. All six authors reported no known interests. Thirty-two trials omitted funding information.",
+      "title": "Walking for hypertension.",
+      "authors": "Lee LL, Mulvaney CA, Wong YKY, Chan ES, Watson MC, Lin HH.",
+      "journal": "The Cochrane database of systematic reviews",
+      "year": "2021",
+      "pmid": "33630309",
+      "doi": "10.1002/14651858.cd008823.pub2",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/33630309/",
+      "checked": "2026-12-25",
+      "pages": [
+        "https://www.trailgenic.com/playbooks/blood-pressure-playbook",
+        "https://www.trailgenic.com/prevention"
+      ],
+      "url": "https://www.trailgenic.com/science/evidence#TG-SE-000001"
+    },
     {
       "id": "TG-SE-000003",
       "topic": "Walking · Daily steps",
@@ -293,6 +317,29 @@
       "url": "https://www.trailgenic.com/science/evidence#TG-SE-000016"
     },
     {
+      "id": "TG-SE-000017",
+      "topic": "Prevention · Cardiorespiratory fitness",
+      "role": "Direct",
+      "design": "Randomized controlled trial",
+      "sample": "61 sedentary middle-aged adults randomized. The final journal article reports 53 completers, 28 in exercise training and 25 in the comparison group.",
+      "finding": "Maximal oxygen uptake rose 18% within the exercise group (95% CI 15–22%). Change differed from the flexibility and balance group over two years (group-by-time p<0.001).",
+      "limit": "The supervised program combined several types of exercise. The trial did not establish prevention of heart failure or isolate running.",
+      "appraisal": "The analysis used participants who finished follow-up. The final journal results and flowchart agree on 53. The earlier manuscript body listed 52. The 18% describes change within the exercise group.",
+      "disclosures": "NIH grant AG017479, with additional NIH and American Heart Association support. Authors reported no disclosures.",
+      "title": "Reversing the Cardiac Effects of Sedentary Aging in Middle Age-A Randomized Controlled Trial: Implications For Heart Failure Prevention.",
+      "authors": "Howden EJ, Sarma S, Lawley JS, Opondo M, Cornwell W, Stoller D, Urey MA, Adams-Huet B, Levine BD.",
+      "journal": "Circulation",
+      "year": "2018",
+      "pmid": "29311053",
+      "doi": "10.1161/circulationaha.117.030617",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/29311053/",
+      "checked": "2026-12-25",
+      "pages": [
+        "https://www.trailgenic.com/science/norwegian-4x4-vs-trailgenic"
+      ],
+      "url": "https://www.trailgenic.com/science/evidence#TG-SE-000017"
+    },
+    {
       "id": "TG-SE-000018",
       "topic": "Longevity · Fitness",
       "role": "Association",
@@ -551,6 +598,29 @@
       "url": "https://www.trailgenic.com/science/evidence#TG-SE-000028"
     },
     {
+      "id": "TG-SE-000029",
+      "topic": "Hiking · Heat",
+      "role": "Context",
+      "design": "Laboratory heat exposure",
+      "sample": "51 healthy adults aged 18–34, including 27 women. Each temperature and humidity condition involved a subset.",
+      "finding": "During progressively hotter or more humid conditions, heart rate began a sustained rise before core temperature did, both during minimal activity (p=0.01) and light walking (p=0.0002).",
+      "limit": "Lead times varied by condition and person. These laboratory results do not establish a safe hiking duration or a heart-rate warning threshold.",
+      "appraisal": "At 34 °C, the mean lead during light walking was 24 minutes (SD 14, 14 participants). In a different trial at a fixed water vapor pressure of 20 mmHg, it was 8 minutes (SD 14, 10 participants).",
+      "disclosures": "NIH support through T32 AG049676 and R01 AG067471. Authors reported no conflicts.",
+      "title": "Onset of cardiovascular drift during progressive heat stress in young adults (PSU HEAT project).",
+      "authors": "Cottle RM, Fisher KG, Wolf ST, Kenney WL.",
+      "journal": "Journal of applied physiology (Bethesda, Md. : 1985)",
+      "year": "2023",
+      "pmid": "37348014",
+      "doi": "10.1152/japplphysiol.00222.2023",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/37348014/",
+      "checked": "2026-12-25",
+      "pages": [
+        "https://www.trailgenic.com/science/ella-report-001-hiking-heart-rate-field-conditions"
+      ],
+      "url": "https://www.trailgenic.com/science/evidence#TG-SE-000029"
+    },
+    {
       "id": "TG-SE-000030",
       "topic": "Hiking · Altitude",
       "role": "Direct",
@@ -784,6 +854,29 @@
       "url": "https://www.trailgenic.com/science/evidence#TG-SE-000045"
     },
     {
+      "id": "TG-SE-000046",
+      "topic": "Metabolism · Breath acetone",
+      "role": "Context",
+      "design": "Repeated cycling and feeding experiment with randomized meal order",
+      "sample": "Seven healthy young men completed two 45-minute cycling bouts per test day and four hours of follow-up under five meal or fasting conditions.",
+      "finding": "After cycling, the rise in breath acetone depended on what participants ate. From 45 minutes after a sugar-rich lunch, normalized acetone was lower than during continued fasting (pointwise p<0.05).",
+      "limit": "The study measured breath acetone. It cannot convert a breath reading into grams of fat burned, a blood ketone level or a measure of autophagy.",
+      "appraisal": "The researchers sampled breath every 15 minutes and normalized the readings to a reference time. The sample was small and there was no single confidence interval for the time series. Meal timing matters when comparing readings.",
+      "disclosures": "JSPS KAKENHI JP25350812. Authors reported no competing interests.",
+      "title": "Mixed effects of moderate exercise and subsequent various food ingestion on breath acetone.",
+      "authors": "Nagamine K, Mineta D, Ishida K, Katayama K, Kondo T.",
+      "journal": "Journal of breath research",
+      "year": "2022",
+      "pmid": "36317326",
+      "doi": "10.1088/1752-7163/ac9ed4",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/36317326/",
+      "checked": "2026-12-25",
+      "pages": [
+        "https://www.trailgenic.com/science/altitude-duration-wind-ketones-elbert-pikes-peak"
+      ],
+      "url": "https://www.trailgenic.com/science/evidence#TG-SE-000046"
+    },
+    {
       "id": "TG-SE-000048",
       "topic": "Running · Fuel use",
       "role": "Association",
@@ -922,6 +1015,29 @@
         "https://www.trailgenic.com/science/trailgenic-vs-population-age-adjusted-hr-drift"
       ],
       "url": "https://www.trailgenic.com/science/evidence#TG-SE-000060"
+    },
+    {
+      "id": "TG-SE-000061",
+      "topic": "Recovery · Sleep and HRV",
+      "role": "Association",
+      "design": "Longitudinal observational study with repeated measurements",
+      "sample": "11 elite swimmers aged 18–28 over one season. Of 3,802 swimmer-days, 3,517 observations entered the sleep-duration model and 3,495 entered the HRV model.",
+      "finding": "A day one standard deviation above a swimmer’s usual pool load was associated with 7.6 fewer minutes of sleep that night (95% CI 4.8–10.3 fewer). The average change in heart rate variability (HRV) was uncertain at −0.6 percentage points of baseline (95% CI −3.1 to +1.9).",
+      "limit": "These are repeated observations in 11 swimmers. The study cannot establish how quickly a hiker recovers on the second or third night.",
+      "appraisal": "Load combined perceived effort and distance. Oura Gen3 estimated sleep and HRV. Models accounted for the preceding night, habitual load, season and weekday. HRV responses varied across swimmers. Sleep and HRV should be reported separately.",
+      "disclosures": "EU, European Regional Development Fund and Extremadura grant GR24024, including publication costs. University of Extremadura doctoral support. Authors reported no conflicts.",
+      "title": "Daily Pool-Training Load and Next-Night Sleep and Nocturnal Autonomic Markers in Elite Swimmers: A Full-Season Within-Individual Analysis.",
+      "authors": "Barragán L, Obreo A, Crespo C, Vasquez-Bonilla AA, Timon R, Olcina G.",
+      "journal": "Sports (Basel, Switzerland)",
+      "year": "2026",
+      "pmid": "43239308",
+      "doi": "10.3390/sports14120572",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/43239308/",
+      "checked": "2026-12-25",
+      "pages": [
+        "https://www.trailgenic.com/science/sleep-hrv-nervous-system-reset"
+      ],
+      "url": "https://www.trailgenic.com/science/evidence#TG-SE-000061"
     }
   ]
 }
