@@ -19,10 +19,23 @@ test('resources are generated', () => {
 import { searchEvidence } from '../lib/science.js';
 import { readResource } from '../lib/resources.js';
 test('scientific evidence includes only the reviewed public release', () => {
-  const all = readResource('trailgenic://datasets/tg_scientific_evidence_v1').records;
-  assert.equal(all.length, 39);
+  const snapshot = readResource('trailgenic://datasets/tg_scientific_evidence_v1');
+  const all = snapshot.records;
+  assert.equal(snapshot.version, '1.1.0');
+  assert.equal(all.length, 44);
+  assert.equal(new Set(all.map(r=>r.doi.toLowerCase())).size, all.length);
+  for (const [id, pmid] of [
+    ['TG-SE-000001','33630309'], ['TG-SE-000017','29311053'],
+    ['TG-SE-000029','37348014'], ['TG-SE-000046','36317326'],
+    ['TG-SE-000061','43239308']
+  ]) {
+    const found = searchEvidence({id});
+    assert.equal(found.total, 1);
+    assert.equal(found.records[0].pmid, pmid);
+    assert.deepEqual(searchEvidence({query:pmid}).records, found.records);
+  }
   assert.equal(new Set(all.map(r=>r.pmid)).size, all.length);
-  assert.deepEqual(searchEvidence({id:'tg-se-000003'}).records, [all[0]]);
+  assert.deepEqual(searchEvidence({id:'tg-se-000003'}).records, [all.find(r=>r.id==='TG-SE-000003')]);
   assert.equal(searchEvidence({query:all[0].doi}).records[0].id, all[0].id);
   assert.equal(searchEvidence({query:'  '}).total, 0);
   assert.equal(searchEvidence({id:'unlisted'}).total, 0);
