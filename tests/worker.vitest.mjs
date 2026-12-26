@@ -26,6 +26,7 @@ const deepSort = (value) => {
 };
 
 const toolArgs = {
+  'tg.science.evidence.search': {query:'walking', limit:1},
   'tg.datasets.index.get': {},
   'tg.ontology.get': {},
   'tg.protocols.get': {},

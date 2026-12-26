@@ -152,6 +152,11 @@ const foundationCall = await postMcp("tools/call", { name: "tg.longevity.foundat
 assert(foundationCall.json.result.structuredContent.phase_summary?.total_sessions === 25, "foundation compatibility tool should align to 25 entries");
 assert(foundationCall.json.result.structuredContent.status === "compatibility_record", "foundation compatibility tool should identify its bounded status");
 
+const scienceCall = await postMcp("tools/call", {
+  name: "tg.science.evidence.search", arguments: {id: "TG-SE-000003"}
+});
+const sciencePage = scienceCall.json.result.structuredContent;
+assert(sciencePage.total === 1 && sciencePage.records[0].pmid === "35247352", "science ID must resolve to the correct publication");
 const foundationComparabilityCall = await postMcp("tools/call", {
   name: "tg.longevity.foundationComparability.get",
   arguments: {}
